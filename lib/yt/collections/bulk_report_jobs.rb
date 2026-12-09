@@ -16,7 +16,10 @@ module Yt
         super.tap do |params|
           params[:host] = 'youtubereporting.googleapis.com'
           params[:path] = "/v1/jobs"
-          params[:params] = {on_behalf_of_content_owner: @parent.owner_name}
+          params[:params] = {}
+          if @auth.owner_name
+            params[:params][:on_behalf_of_content_owner] = @auth.owner_name
+          end
         end
       end
 

@@ -225,6 +225,11 @@ module Yt
       #     upload videos using the resumable upload protocol.
       has_many :resumable_upload_sessions
 
+      # @!attribute [r] bulk_report_jobs
+      #   @return [Yt::Collections::BulkReportJobs] the bulk reporting jobs for the
+      #     account.
+      has_many :bulk_report_jobs
+
     ### PRIVATE API ###
 
       has_authentication
