@@ -97,18 +97,27 @@ module Yt
       # @return [Array<Regexp>] patterns matching URLs of YouTube channels.
       CHANNEL_PATTERNS = [
         %r{^(?:https?://)?(?:www\.)?youtube\.com/channel/(?<id>UC[a-zA-Z0-9_-]{22})},
-        %r{^(?:https?://)?(?:www\.)?youtube\.com/(?<format>c/|user/)?(?<name>[a-zA-Z0-9_-]+)},
-        %r{^(?:https?://)?(?:www\.)?youtube\.com/(?<format>@)(?<name>[a-zA-Z0-9_-]+)}
+        %r{^(?:https?://)?(?:www\.)?youtube\.com/(?<format>c/|user/)?(?<name>[\p{L}\p{M}\p{N}_-]+)},
+        %r{^(?:https?://)?(?:www\.)?youtube\.com/(?<format>@)(?<name>[\p{L}\p{M}\p{N}_.\u00B7-]+)}
       ]
 
     private
 
       def find_pattern_match
+        url = decoded_url
         patterns.find do |kind, regex|
-          if data = @url.match(regex)
+          if data = url.match(regex)
             break data.named_captures.merge kind: kind
           end
         end || {kind: :unknown}
+      end
+
+      # Names of channels can have letters of any language, which browsers
+      # percent-encode when the URL is copied.
+      def decoded_url
+        URI.decode_www_form_component(@url).scrub
+      rescue ArgumentError # not percent-encoded, just text with a '%'
+        @url
       end
 
       def patterns
@@ -123,9 +132,10 @@ module Yt
 
       def fetch_channel_id
         api_key = Yt.configuration.api_key if Yt.configuration.api_key
+        name = URI.encode_www_form_component @match['name']
         case @match['format']
         when "@"
-          handle = "@#{@match['name']}"
+          handle = "@#{name}"
           response = Net::HTTP.start 'youtube.googleapis.com', 443, use_ssl: true do |http|
             http.request Net::HTTP::Get.new("/youtube/v3/channels?part=snippet&forHandle=#{handle}&key=#{api_key}")
           end
@@ -135,7 +145,7 @@ module Yt
             raise Yt::Errors::NoItems
           end
         when "user/"
-          username = @match['name']
+          username = name
           response = Net::HTTP.start 'youtube.googleapis.com', 443, use_ssl: true do |http|
             http.request Net::HTTP::Get.new("/youtube/v3/channels?part=snippet&forUsername=#{username}&key=#{api_key}")
           end
@@ -146,15 +156,15 @@ module Yt
           end
         else # "c/", nil
           response = Net::HTTP.start 'www.youtube.com', 443, use_ssl: true do |http|
-            http.request Net::HTTP::Get.new("/#{@match['format']}#{@match['name']}")
+            http.request Net::HTTP::Get.new("/#{@match['format']}#{name}")
           end
           if response.is_a?(Net::HTTPRedirection)
             response = Net::HTTP.start 'www.youtube.com', 443, use_ssl: true do |http|
               http.request Net::HTTP::Get.new(response['location'])
             end
           end
-          # puts response.body
-          regex = %r{(?<id>UC[a-zA-Z0-9_-]{22})}
+          # The page has IDs of other channels, too: only trust its canonical link.
+          regex = %r{<link rel="canonical" href="https?://www\.youtube\.com/channel/(?<id>UC[a-zA-Z0-9_-]{22})"}
           if data = response.body.match(regex)
             data[:id]
           else

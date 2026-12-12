@@ -13,6 +13,10 @@ For more information about changelogs, check
   `channel.reports only: [:estimated_revenue, :views], by: :video, sort: :estimated_revenue`
 * [BUGFIX] Reports by search term, related video, referrer or embedded player
   location sort by the first metric only (YouTube rejects several)
+* [BUGFIX] Channel URLs like youtube.com/c/name and youtube.com/name return the ID
+  of that channel, not of the first channel mentioned in the page
+* [BUGFIX] Channel URLs with a dot in the handle, like youtube.com/@some.one
+* [BUGFIX] Channel URLs with letters of any language, percent-encoded or not
 * [SECURITY] `to_s` and `inspect` of a request error (and so `"#{error}"`) no
   longer include the failed request as cURL, which holds the Authorization
   header. `message` is unchanged: the details only with a log level of :debug or :devel.
